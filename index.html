@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — Intelligent Student Workload Manager (OS Scheduler)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --border: #475569;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      width: 100%;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--border);
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 0.78rem;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    .alert-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+      display: block;
+    }
+
+    .alert-success {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid var(--success);
+      color: #bbf7d0;
+      display: block;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      padding: 9px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--surface-2);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+
+    .pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    .prio-1 { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .prio-2 { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .prio-3 { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .prio-4 { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .gantt-wrapper {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+
+    .gantt-bar {
+      display: flex;
+      height: 44px;
+      border-radius: 6px;
+      overflow: hidden;
+      min-width: 500px;
+    }
+
+    .gantt-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.78rem;
+      border-right: 1px solid rgba(15, 23, 42, 0.4);
+      padding: 0 4px;
+      text-align: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .gantt-timeline {
+      display: flex;
+      min-width: 500px;
+      margin-top: 4px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--surface-2);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .metric-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .os-concept-box {
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.85rem;
+      color: #e9d5ff;
+      margin-bottom: 14px;
+    }
+
+    .code-modal {
+      display: none;
+      margin-top: 20px;
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    pre {
+      overflow-x: auto;
+      font-family: "Fira Code", Consolas, monospace;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      max-height: 400px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>⚡ TaskFlow <span class="badge">OS Process Scheduler</span></h1>
+        <p>Intelligent Student Workload Manager — Mapping Academic Tasks to CPU Scheduling Algorithms</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-secondary btn-sm" onclick="loadPreset('default')">Load Default Demo</button>
+        <button class="btn-secondary btn-sm" onclick="loadPreset('conflict')">Demo Conflict Scenario</button>
+        <button class="btn-secondary btn-sm" onclick="toggleSourceCode()">View OS Algorithm Code</button>
+      </div>
+    </header>
+
+    <div id="conflictBanner" class="alert-box"></div>
+
+    <div class="grid">
+      <!-- Left: Add Task Form (Process Creation) -->
+      <div class="card">
+        <h2>➕ Add Student Task (New Process)</h2>
+        <div class="os-concept-box">
+          <strong>OS Mapping:</strong> Each task acts as a <em>Process Control Block (PCB)</em> with Arrival Time, Burst Time (hours needed), Deadline, and Priority.
+        </div>
+        <form id="taskForm" onsubmit="addTask(event)">
+          <div class="form-group">
+            <label>Task Name (Process ID / Name)</label>
+            <input type="text" id="tName" placeholder="e.g., OS Lab Report" required />
+          </div>
+          <div class="row-2">
+            <div class="form-group">
+              <label>Task Type</label>
+              <select id="tType" onchange="autoSuggestPriority()">
+                <option value="Exam">Exam (Critical)</option>
+                <option value="Assignment" selected>Assignment</option>
+                <option value="Quiz">Quiz</option>
+                <option value="Project">Lab / Project</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Importance (1=Highest, 4=Lowest)</label>
+              <select id="tPriority">
+                <option value="1">1 - Critical (Exam/Final)</option>
+                <option value="2" selected>2 - High (Major Assignment)</option>
+                <option value="3">3 - Medium (Quiz/Lab)</option>
+                <option value="4">4 - Low (Reading/Practice)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="form-group">
+              <label>Assigned Hour (Arrival Time)</label>
+              <input type="number" id="tArrival" min="0" max="48" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Est. Hours Needed (Burst Time)</label>
+              <input type="number" id="tBurst" min="1" max="24" value="3" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Due Hour (Deadline from Hour 0)</label>
+            <input type="number" id="tDeadline" min="1" max="72" value="8" required />
+          </div>
+          <button type="submit" class="btn-primary">Add to Ready Queue</button>
+        </form>
+      </div>
+
+      <!-- Right: Ready Queue & Dynamic Delay Simulation -->
+      <div class="card">
+        <h2>
+          <span>📋 Ready Queue (Active Workload)</span>
+          <span style="font-size:0.8rem; color:var(--muted);" id="totalHoursLabel">Total Burst: 0 hrs</span>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>Task</th>
+                <th>Arrival</th>
+                <th>Burst</th>
+                <th>Deadline</th>
+                <th>Priority</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="taskTableBody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:0.78rem; color:var(--muted); margin-top:10px;">
+          💡 <strong>Live Demo Tip:</strong> Click <em>"+2h Delay"</em> on any task during your presentation to simulate an unexpected delay (like a sick day or extra class) and watch TaskFlow dynamically recalculate the entire schedule and detect missed deadlines!
+        </p>
+      </div>
+    </div>
+
+    <!-- Scheduler Simulation & Gantt Chart -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2>
+        <span>⚙️ CPU Scheduling Simulation & Gantt Chart</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label style="margin:0; font-size:0.8rem;">RR Time Quantum (hrs):</label>
+          <input type="number" id="timeQuantum" value="2" min="1" max="6" style="width:65px; padding:4px 8px;" onchange="runAll()" />
+        </div>
+      </h2>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="selectAlgo('SMART', this)">🧠 Smart Weighted Priority (TaskFlow)</button>
+        <button class="tab-btn" onclick="selectAlgo('FCFS', this)">1. FCFS (First-Come First-Served)</button>
+        <button class="tab-btn" onclick="selectAlgo('SJF', this)">2. SJF (Shortest Job First)</button>
+        <button class="tab-btn" onclick="selectAlgo('PRIORITY', this)">3. Priority Scheduling</button>
+        <button class="tab-btn" onclick="selectAlgo('RR', this)">4. Round Robin (Time-Slicing)</button>
+      </div>
+
+      <div id="algoDescription" class="os-concept-box"></div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-val" id="mAvgWait">0.0h</div>
+          <div class="metric-label">Avg Waiting Time</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="mAvgTurn">0.0h</div>
+          <div class="metric-label">Avg Turnaround Time</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="mMissed">0</div>
+          <div class="metric-label">Deadlines Missed</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="mSwitches">0</div>
+          <div class="metric-label">Context Switches</div>
+        </div>
+      </div>
+
+      <div class="gantt-wrapper">
+        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">Execution Timeline (Gantt Chart — Hours from Start)</div>
+        <div id="ganttBar" class="gantt-bar"></div>
+        <div id="ganttTimeline" class="gantt-timeline"></div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Task Name</th>
+              <th>Start Hr</th>
+              <th>Completion Hr</th>
+              <th>Deadline</th>
+              <th>Waiting Time</th>
+              <th>Turnaround Time</th>
+              <th>Deadline Status</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleDetailBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Creative Twist: Comparative Analysis Table -->
+    <div class="card">
+      <h2>📊 Creative Twist: Live Algorithm Performance Comparison</h2>
+      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+        Real-time comparison across all scheduling algorithms on your current student workload:
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Scheduling Algorithm</th>
+              <th>OS Concept</th>
+              <th>Avg Waiting Time</th>
+              <th>Avg Turnaround Time</th>
+              <th>Deadlines Missed</th>
+              <th>Context Switches</th>
+              <th>Student Productivity Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Collapsible Source Code Viewer for Viva -->
+    <div id="codeModal" class="code-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="color:var(--accent);">Core OS Scheduling Engine (JavaScript Implementation)</strong>
+        <button class="btn-secondary btn-sm" onclick="toggleSourceCode()">Close Code</button>
+      </div>
+      <pre id="sourceCodeDisplay"></pre>
+    </div>
+  </div>
+
+  <script id="engine-script">
+    const COLORS = ['#38bdf8', '#22c55e', '#f59e0b', '#a855f7', '#f43f5e', '#14b8a6', '#eab308'];
+
+    let tasks = [];
+    let currentAlgo = 'SMART';
+    let nextId = 1;
+
+    const ALGO_INFO = {
+      SMART: "<strong>TaskFlow Smart Hybrid Priority (Urgency + Importance + SJF):</strong> Dynamically computes an effective priority score combining task importance, deadline proximity (Earliest Deadline First), and estimated burst time—preventing urgent exams from starving behind long low-priority tasks.",
+      FCFS: "<strong>First-Come, First-Served (FCFS):</strong> Non-preemptive queue executing tasks strictly in the order assigned. Simple, zero context switching, but suffers from the <em>Convoy Effect</em> (a 6-hour project delays a 1-hour urgent quiz).",
+      SJF: "<strong>Shortest Job First (SJF - Non-Preemptive):</strong> Picks the available task with the smallest estimated completion time. Provably minimizes average waiting time, but causes <em>Starvation</em> for long assignments or major projects.",
+      PRIORITY: "<strong>Static Priority Scheduling:</strong> Executes highest-importance tasks first (1 = Exam, 4 = Reading). Protects high-stakes grades, though lower-priority tasks may starve if urgent tasks keep arriving.",
+      RR: "<strong>Round Robin (Preemptive Time-Slicing):</strong> Allocates a fixed time quantum (e.g., 2 hours) per task in a circular queue. Ensures fairness and steady progress on all subjects, at the cost of high <em>Context Switching</em> overhead."
+    };
+
+    function loadPreset(type) {
+      nextId = 1;
+      if (type === 'conflict') {
+        tasks = [
+          { id: nextId++, name: "Math Problem Set", type: "Assignment", arrival: 0, burst: 5, deadline: 6, priority: 2 },
+          { id: nextId++, name: "OS Midterm Exam Prep", type: "Exam", arrival: 1, burst: 4, deadline: 7, priority: 1 },
+          { id: nextId++, name: "Database Quiz", type: "Quiz", arrival: 1, burst: 2, deadline: 5, priority: 3 },
+          { id: nextId++, name: "Network Lab Report", type: "Project", arrival: 2, burst: 3, deadline: 10, priority: 2 }
+        ];
+      } else {
+        tasks = [
+          { id: nextId++, name: "Data Structures Lab", type: "Project", arrival: 0, burst: 4, deadline: 10, priority: 3 },
+          { id: nextId++, name: "OS Quiz Prep", type: "Quiz", arrival: 1, burst: 2, deadline: 5, priority: 2 },
+          { id: nextId++, name: "Algorithms Midterm", type: "Exam", arrival: 2, burst: 3, deadline: 7, priority: 1 },
+          { id: nextId++, name: "English Essay", type: "Assignment", arrival: 3, burst: 2, deadline: 12, priority: 4 }
+        ];
+      }
+      runAll();
+    }
+
+    function autoSuggestPriority() {
+      const type = document.getElementById('tType').value;
+      const prio = document.getElementById('tPriority');
+      if (type === 'Exam') prio.value = '1';
+      else if (type === 'Assignment') prio.value = '2';
+      else if (type === 'Quiz') prio.value = '3';
+      else prio.value = '2';
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      const name = document.getElementById('tName').value.trim();
+      const type = document.getElementById('tType').value;
+      const priority = parseInt(document.getElementById('tPriority').value, 10);
+      const arrival = parseInt(document.getElementById('tArrival').value, 10);
+      const burst = parseInt(document.getElementById('tBurst').value, 10);
+      const deadline = parseInt(document.getElementById('tDeadline').value, 10);
+
+      tasks.push({ id: nextId++, name, type, arrival, burst, deadline, priority });
+      document.getElementById('tName').value = '';
+      runAll();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      runAll();
+    }
+
+    function delayTask(id, extraHours) {
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        task.burst += extraHours;
+        runAll();
+      }
+    }
+
+    function selectAlgo(algo, btn) {
+      currentAlgo = algo;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      runAll();
+    }
+
+    // Core CPU Scheduling Simulation Engine
+    function simulate(algo, taskList, quantum = 2) {
+      const procs = taskList.map((t, idx) => ({
+        ...t,
+        remaining: t.burst,
+        color: COLORS[idx % COLORS.length],
+        startTime: null,
+        completionTime: 0
+      }));
+
+      let time = 0;
+      let completed = 0;
+      const n = procs.length;
+      const gantt = [];
+      let contextSwitches = 0;
+      let lastPid = null;
+
+      if (n === 0) return { gantt: [], results: [], avgWait: 0, avgTurn: 0, missed: 0, switches: 0 };
+
+      if (algo === 'RR') {
+        const queue = [];
+        const visited = new Set();
+        procs.sort((a, b) => a.arrival - b.arrival);
+
+        while (completed < n) {
+          procs.forEach(p => {
+            if (p.arrival <= time && !visited.has(p.id)) {
+              queue.push(p);
+              visited.add(p.id);
+            }
+          });
+
+          if (queue.length === 0) {
+            const nextArrival = Math.min(...procs.filter(p => p.remaining > 0).map(p => p.arrival));
+            gantt.push({ pid: 'IDLE', name: 'Free Time', start: time, end: nextArrival, color: '#334155' });
+            time = nextArrival;
+            continue;
+          }
+
+          const curr = queue.shift();
+          if (lastPid !== null && lastPid !== curr.id) contextSwitches++;
+          lastPid = curr.id;
+
+          if (curr.startTime === null) curr.startTime = time;
+          const exec = Math.min(quantum, curr.remaining);
+          gantt.push({ pid: 'P' + curr.id, name: curr.name, start: time, end: time + exec, color: curr.color });
+          time += exec;
+          curr.remaining -= exec;
+
+          procs.forEach(p => {
+            if (p.arrival <= time && !visited.has(p.id)) {
+              queue.push(p);
+              visited.add(p.id);
+            }
+          });
+
+          if (curr.remaining > 0) {
+            queue.push(curr);
+          } else {
+            curr.completionTime = time;
+            completed++;
+          }
+        }
+      } else {
+        // Non-preemptive scheduling: FCFS, SJF, PRIORITY, SMART
+        while (completed < n) {
+          const available = procs.filter(p => p.arrival <= time && p.remaining > 0);
+          if (available.length === 0) {
+            const nextArrival = Math.min(...procs.filter(p => p.remaining > 0).map(p => p.arrival));
+            gantt.push({ pid: 'IDLE', name: 'Free Time', start: time, end: nextArrival, color: '#334155' });
+            time = nextArrival;
+            continue;
+          }
+
+          available.sort((a, b) => {
+            if (algo === 'FCFS') return a.arrival - b.arrival || a.id - b.id;
+            if (algo === 'SJF') return a.burst - b.burst || a.arrival - b.arrival;
+            if (algo === 'PRIORITY') return a.priority - b.priority || a.deadline - b.deadline;
+            if (algo === 'SMART') {
+              // TaskFlow Weighted Urgency-Importance-SJF Score (Lower score = higher urgency)
+              const slackA = a.deadline - time - a.burst;
+              const slackB = b.deadline - time - b.burst;
+              const scoreA = (a.priority * 3) + (slackA * 1.5) + (a.burst * 0.5);
+              const scoreB = (b.priority * 3) + (slackB * 1.5) + (b.burst * 0.5);
+              return scoreA - scoreB;
+            }
+          });
+
+          const curr = available[0];
+          if (lastPid !== null && lastPid !== curr.id) contextSwitches++;
+          lastPid = curr.id;
+
+          curr.startTime = time;
+          gantt.push({ pid: 'P' + curr.id, name: curr.name, start: time, end: time + curr.burst, color: curr.color });
+          time += curr.burst;
+          curr.remaining = 0;
+          curr.completionTime = time;
+          completed++;
+        }
+      }
+
+      const results = procs.map(p => {
+        const turnaround = p.completionTime - p.arrival;
+        const waiting = turnaround - p.burst;
+        const missed = p.completionTime > p.deadline;
+        return { ...p, turnaround, waiting, missed };
+      }).sort((a, b) => a.id - b.id);
+
+      const avgWait = results.reduce((s, r) => s + r.waiting, 0) / n;
+      const avgTurn = results.reduce((s, r) => s + r.turnaround, 0) / n;
+      const missed = results.filter(r => r.missed).length;
+
+      return { gantt, results, avgWait, avgTurn, missed, switches: contextSwitches };
+    }
+
+    function renderQueue() {
+      const tbody = document.getElementById('taskTableBody');
+      tbody.innerHTML = '';
+      let totalBurst = 0;
+
+      tasks.forEach(t => {
+        totalBurst += t.burst;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>P${t.id}</strong></td>
+          <td>${t.name} <span style="color:var(--muted); font-size:0.75rem;">(${t.type})</span></td>
+          <td>Hr ${t.arrival}</td>
+          <td>${t.burst}h</td>
+          <td>Hr ${t.deadline}</td>
+          <td><span class="pill prio-${t.priority}">Prio ${t.priority}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn-warning btn-sm" onclick="delayTask(${t.id}, 2)" title="Simulate +2h delay">+2h Delay</button>
+            <button class="btn-danger btn-sm" onclick="deleteTask(${t.id})">✕</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('totalHoursLabel').textContent = `Total Burst: ${totalBurst} hrs`;
+    }
+
+    function detectConflicts(simResult) {
+      const banner = document.getElementById('conflictBanner');
+      if (tasks.length === 0) {
+        banner.style.display = 'none';
+        return;
+      }
+
+      const missedTasks = simResult.results.filter(r => r.missed);
+      const totalBurst = tasks.reduce((s, t) => s + t.burst, 0);
+      const maxDeadline = Math.max(...tasks.map(t => t.deadline));
+
+      if (missedTasks.length > 0) {
+        const names = missedTasks.map(m => `${m.name} (finishes Hr ${m.completionTime}, due Hr ${m.deadline})`).join('; ');
+        banner.className = 'alert-box alert-danger';
+        banner.innerHTML = `⚠️ <strong>Scheduling Conflict Detected (${currentAlgo}):</strong> ${missedTasks.length} task(s) miss their deadline — ${names}. Try switching to <em>Smart Weighted Priority</em> or reducing low-priority workload.`;
+      } else if (totalBurst > maxDeadline) {
+        banner.className = 'alert-box alert-danger';
+        banner.innerHTML = `⚠️ <strong>Capacity Overload:</strong> Total required study time (${totalBurst}h) exceeds latest deadline (Hr ${maxDeadline}).`;
+      } else {
+        banner.className = 'alert-box alert-success';
+        banner.innerHTML = `✅ <strong>Conflict-Free Schedule (${currentAlgo}):</strong> All ${tasks.length} tasks complete before their deadlines!`;
+      }
+    }
+
+    function runAll() {
+      renderQueue();
+      const quantum = parseInt(document.getElementById('timeQuantum').value, 10) || 2;
+      document.getElementById('algoDescription').innerHTML = ALGO_INFO[currentAlgo];
+
+      const activeSim = simulate(currentAlgo, tasks, quantum);
+      detectConflicts(activeSim);
+
+      // Update Metrics
+      document.getElementById('mAvgWait').textContent = activeSim.avgWait.toFixed(1) + 'h';
+      document.getElementById('mAvgTurn').textContent = activeSim.avgTurn.toFixed(1) + 'h';
+      document.getElementById('mMissed').textContent = activeSim.missed;
+      document.getElementById('mMissed').style.color = activeSim.missed > 0 ? 'var(--danger)' : 'var(--success)';
+      document.getElementById('mSwitches').textContent = activeSim.switches;
+
+      // Render Gantt Chart
+      const ganttBar = document.getElementById('ganttBar');
+      const ganttTimeline = document.getElementById('ganttTimeline');
+      ganttBar.innerHTML = '';
+      ganttTimeline.innerHTML = '';
+
+      if (activeSim.gantt.length > 0) {
+        const totalDuration = activeSim.gantt[activeSim.gantt.length - 1].end;
+        activeSim.gantt.forEach((block, i) => {
+          const widthPct = ((block.end - block.start) / totalDuration) * 100;
+          const div = document.createElement('div');
+          div.className = 'gantt-block';
+          div.style.width = widthPct + '%';
+          div.style.backgroundColor = block.color;
+          if (block.pid === 'IDLE') div.style.color = '#94a3b8';
+          div.innerHTML = `<span>${block.pid}</span><span style="font-size:0.68rem; font-weight:500;">${block.end - block.start}h</span>`;
+          div.title = `${block.name}: Hr ${block.start} → Hr ${block.end}`;
+          ganttBar.appendChild(div);
+
+          const tick = document.createElement('div');
+          tick.style.width = widthPct + '%';
+          tick.style.display = 'flex';
+          tick.style.justifyContent = i === activeSim.gantt.length - 1 ? 'space-between' : 'flex-start';
+          tick.innerHTML = i === activeSim.gantt.length - 1
+            ? `<span>${block.start}h</span><span>${block.end}h</span>`
+            : `<span>${block.start}h</span>`;
+          ganttTimeline.appendChild(tick);
+        });
+      }
+
+      // Render Detailed Process Table
+      const detailBody = document.getElementById('scheduleDetailBody');
+      detailBody.innerHTML = '';
+      activeSim.results.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>P${r.id}</strong></td>
+          <td>${r.name}</td>
+          <td>Hr ${r.startTime}</td>
+          <td>Hr ${r.completionTime}</td>
+          <td>Hr ${r.deadline}</td>
+          <td>${r.waiting}h</td>
+          <td>${r.turnaround}h</td>
+          <td>${r.missed
+            ? '<span class="pill prio-1">MISSED (+' + (r.completionTime - r.deadline) + 'h late)</span>'
+            : '<span class="pill" style="background:rgba(34,197,94,0.2);color:#86efac;">ON TIME</span>'}</td>
+        `;
+        detailBody.appendChild(tr);
+      });
+
+      // Render Creative Twist Comparison Table
+      const algos = [
+        { key: 'FCFS', label: 'FCFS', concept: 'Non-preemptive FIFO Queue', verdict: 'High Convoy Effect; urgent exams wait behind early tasks.' },
+        { key: 'SJF', label: 'SJF', concept: 'Shortest Burst Next', verdict: 'Lowest average wait time, but starves long projects.' },
+        { key: 'PRIORITY', label: 'Priority', concept: 'Static Importance Order', verdict: 'Protects exams, ignores imminent quiz deadlines.' },
+        { key: 'RR', label: `Round Robin (Q=${quantum}h)`, concept: 'Preemptive Time-Slicing', verdict: 'Fair progress on all tasks, high context-switch fatigue.' },
+        { key: 'SMART', label: 'TaskFlow Smart Hybrid', concept: 'Dynamic Urgency + Importance', verdict: 'Optimal balance: minimizes missed deadlines & starvation.' }
+      ];
+
+      const compBody = document.getElementById('comparisonBody');
+      compBody.innerHTML = '';
+      algos.forEach(a => {
+        const res = simulate(a.key, tasks, quantum);
+        const isCurrent = a.key === currentAlgo;
+        const tr = document.createElement('tr');
+        if (isCurrent) tr.style.background = 'rgba(56, 189, 248, 0.1)';
+        tr.innerHTML = `
+          <td><strong>${a.label}</strong></td>
+          <td>${a.concept}</td>
+          <td>${res.avgWait.toFixed(1)}h</td>
+          <td>${res.avgTurn.toFixed(1)}h</td>
+          <td style="color:${res.missed > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:700;">${res.missed}</td>
+          <td>${res.switches}</td>
+          <td style="font-size:0.8rem; color:var(--muted);">${a.verdict}</td>
+        `;
+        compBody.appendChild(tr);
+      });
+    }
+
+    function toggleSourceCode() {
+      const modal = document.getElementById('codeModal');
+      const display = document.getElementById('sourceCodeDisplay');
+      if (modal.style.display === 'block') {
+        modal.style.display = 'none';
+      } else {
+        display.textContent = document.getElementById('engine-script').textContent.trim();
+        modal.style.display = 'block';
+        modal.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    // Initialize with default student workload
+    loadPreset('default');
+  </script>
+</body>
+</html>
